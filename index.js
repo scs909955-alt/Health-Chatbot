@@ -1,3 +1,6 @@
+console.log("CWD =", process.cwd());
+import dotenv from 'dotenv';
+dotenv.config();
 // index_health_vax_with_info.js
 // Extends previous Health bot to add a "Disease / Virus info" menu
 // - Adds an Info button to main menu
@@ -5,7 +8,7 @@
 // - If user types a disease name, calls Gemini for a short, simple overview (symptoms, prevention, when to seek care)
 // - Preserves Telugu handling and safety rules
 
-import 'dotenv/config';
+
 import express from 'express';
 import axios from 'axios';
 import { createClient } from 'redis';
@@ -14,7 +17,8 @@ const app = express();
 app.use(express.json());
 
 // ---------- config (env) ----------
-const VERIFY_TOKEN = process.env.VERIFY_TOKEN || '';
+const VERIFY_TOKEN = process.env.VERIFY_TOKEN;
+console.log("VERIFY_TOKEN:", VERIFY_TOKEN);
 const PHONE_ID = process.env.PHONE_ID || '';
 const TOKEN = process.env.WHATSAPP_TOKEN || '';
 const REDIS_URL = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
@@ -99,7 +103,27 @@ const EMERGENCY = ['chest pain','cannot breathe','loss of consciousness','severe
 const EMERGENCY_TE = ['గుండెల్లో నొప్పి','శ్వాస తీసుకోలేకపోవడం','తీవ్ర రక్తస్రావం','స్ట్రోక్'];
 
 // ---------- webhook verification ----------
-app.get('/webhook',(req,res)=>{ const mode=req.query['hub.mode']; const token=req.query['hub.verify_token']; const challenge=req.query['hub.challenge']; if(mode==='subscribe' && token===VERIFY_TOKEN) return res.status(200).send(challenge); res.sendStatus(403); });
+app.get('/webhook', (req, res) => {
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+
+  console.log('MODE:', mode);
+  console.log('TOKEN FROM META:', token);
+  console.log('EXPECTED TOKEN:', process.env.VERIFY_TOKEN);
+  console.log('CHALLENGE:', challenge);
+
+  if (
+    mode === 'subscribe' &&
+    token &&
+    VERIFY_TOKEN &&
+    token.trim() === VERIFY_TOKEN.trim()
+  ) {
+    return res.status(200).send(challenge);
+  }
+
+  return res.sendStatus(403);
+});
 
 // ---------- webhook handler (main) ----------
 app.post('/webhook', async (req,res)=>{
@@ -204,6 +228,5 @@ app.post('/webhook', async (req,res)=>{
     const fallback = session.lang==='telugu'?L.telugu.fallback:L.english.fallback; await sendText(from, fallback);
   }catch(e){ console.error('webhook handler error', e?.response?.data||e.message) }
 });
-
 // ---------- start server ----------
 const PORT = process.env.PORT || 3000; app.listen(PORT, ()=>console.log(`Server listening on ${PORT}`));
